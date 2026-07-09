@@ -95,11 +95,26 @@ class Settings(BaseSettings):
     @property
     def sqlalchemy_database_uri(self) -> str:
         if self.DATABASE_URL:
-            return self.DATABASE_URL
+            return self._normalize_pg_url(self.DATABASE_URL)
         return (
             f"postgresql+psycopg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
             f"@{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
+
+    @staticmethod
+    def _normalize_pg_url(url: str) -> str:
+        """Ensure Postgres URLs use the psycopg (v3) driver.
+
+        Managed platforms (e.g. Railway/Heroku) expose ``postgres://`` or
+        ``postgresql://`` URLs, which SQLAlchemy would route to psycopg2. We ship
+        psycopg v3, so rewrite the scheme accordingly. Non-Postgres URLs
+        (e.g. SQLite in tests) are returned unchanged.
+        """
+        if url.startswith("postgres://"):
+            url = "postgresql://" + url[len("postgres://"):]
+        if url.startswith("postgresql://"):
+            url = "postgresql+psycopg://" + url[len("postgresql://"):]
+        return url
 
     @property
     def cors_origins(self) -> list[str]:
